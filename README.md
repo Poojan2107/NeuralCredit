@@ -1,57 +1,51 @@
-# 🧠 NeuralCredit: Advanced FinTech Risk Governance
+# NeuralCredit
 
-NeuralCredit is a high-fidelity, AI-native credit assessment platform designed to modernize institutional loan approval workflows. Built with a focus on **Technical Authority** and **Surgical Precision**, the platform utilizes the **Aura Engine v2.1** to bridge the gap between complex financial datasets and real-time decisioning.
+A loan-approval assistant that pairs a React dashboard with a scikit-learn Random Forest model. An applicant's details go in; a decision comes back with the factors that drove it, and an approved application can be exported as a PDF sanction letter.
 
----
+Built for TechXtreme 2025.
 
-## 🚀 Core Architectural Pillars
+## What it does
 
-### 1. The Aura Inference Engine
-A persistent IPC-based orchestrator that keeps a Python-based Random Forest model pre-warmed in memory. This architecture bypasses traditional execution overhead, delivering predictive results with **sub-50ms latency**.
+- **Credit decisions.** A Random Forest classifier, trained on a public loan-approval dataset (income, loan amount and term, CIBIL score, asset values, education, employment), predicts approve or reject.
+- **Explanations.** Each decision shows the feature importances behind it, so the result is not a black box.
+- **Warm model process.** The Express server starts the Python model once and talks to it over stdin/stdout, instead of launching Python on every request.
+- **Model lifecycle.** Admins can retrain the model, list saved versions and choose which version is deployed.
+- **History and review.** Every prediction is stored in SQLite; admins can review past decisions and see analytics.
+- **PDF letters.** Approved applications can be exported as a sanction letter with jsPDF.
+- **Accounts.** Registration and login with bcrypt-hashed passwords and server-side sessions.
 
-### 2. Surgical Industrialism UI
-An interface designed for the professional operator. Utilizing high-contrast dark modes, grain textures, and terminal-style telemetry, the UI projects technical dominance while maintaining intuitive data flow.
+## Stack
 
-### 3. XAI (Explainable AI) Decision Matrix
-Unlike "black-box" systems, NeuralCredit provides a real-time radar-map of decision parameters. Every approval or rejection is accompanied by a feature importance breakdown, ensuring regulatory compliance and transparency.
+| Layer | Tools |
+|---|---|
+| Frontend | React 19, Vite, Tailwind CSS, Motion, Recharts |
+| Backend | Node.js, Express, express-session, Zod, better-sqlite3 |
+| Model | Python, scikit-learn, pandas, NumPy |
 
-### 4. Enterprise Audit Lifecycle
-From the initial "Neural Run" to the issuance of a **Secure PDF Sanction Letter**, every step is logged in an immutable SQLite audit trail (WAL mode), providing a complete record for institutional governance.
+## Run locally
 
----
+Needs Node.js 20+ and Python 3.
 
-## 🛠️ Technical Ecosystem
+```bash
+npm install
+pip install -r backend/model/requirements.txt
+cp .env.example .env          # fill in the values
+npm run reset-db              # seed users and sample predictions
+npm run dev                   # starts the API and serves the app
+```
 
-- **Frontend**: React 19, Vite 6, Tailwind CSS (Custom), Framer Motion
-- **Backend**: Node.js, Express, Better-SQLite3 (WAL Mode)
-- **AI/ML**: Python 3.13+, Scikit-Learn 1.8, Random Forest Classifier
-- **Logic**: Zod (Validation), jsPDF (Report Generation), Recharts (Visualization)
+Retrain the model with `npm run retrain`.
 
----
+## Project layout
 
-## 📊 System Governance Features
+```
+backend/server.ts        Express API, sessions, Python model bridge
+backend/model/           training script, prediction worker, dataset, saved models
+src/pages/               Landing, Login, Register, Dashboard, History, Admin
+src/utils/pdfGenerator   sanction letter export
+docs/                    architecture and model notes
+```
 
-- **Neural Threshold Control**: Modulate approval sensitivity in real-time.
-- **Anomaly Detection**: Automated flagging of excessive leverage and high-risk patterns.
-- **Joint-Node Processing**: Coupled financial evaluation for dual-applicant scenarios.
-- **Telemetry Links**: Real-time monitoring of node latency and memory utilization.
+## Note
 
----
-
-## ⚖️ Ethics & Meritocracy
-NeuralCredit implements an **Age-Agnostic Model**. While collecting age for compliance, the predictive engine focuses purely on financial meritocracy (Assets, Income, and History) to eliminate demographic bias in institutional lending.
-
----
-
-## 👥 Core Development Team
-**Lead Engineers // Neural Systems Division**
-- **ZARVIN**
-- **MANIT**
-- **POOJAN**
-- **VANSH**
-- **KARTIK**
-- **ABHISHEK**
-
----
-
-**© 2026 NeuralCredit FinTech Solutions // Precision Engineered for Finance**
+This is a student project. The dataset is public and the model has not been validated for real lending decisions.
