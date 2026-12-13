@@ -2,10 +2,10 @@
 # Render: New > Blueprint > pick this repo. It reads this file.
 services:
   - type: web
-    name: neuralcredit-api
+    name: neuralcredit
     runtime: node
     plan: free
-    buildCommand: npm install --include=dev && npm run build && pip install -r backend/model/requirements.txt
+    buildCommand: npm install && npm run build
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:

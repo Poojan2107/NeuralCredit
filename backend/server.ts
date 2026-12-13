@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import express from 'express';
 import session from 'express-session';
 import Database from 'better-sqlite3';
@@ -14,9 +15,17 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const app = express();
 const PORT = process.env.PORT || 3001;
-const SESSION_SECRET = process.env.SESSION_SECRET || 'dev-only-session-secret';
-if (process.env.NODE_ENV === 'production' && !process.env.SESSION_SECRET) {
-  throw new Error('SESSION_SECRET must be set in production.');
+// Render sets RENDER=true, so the app runs in production mode there even if NODE_ENV is not set.
+const IS_PROD = process.env.NODE_ENV === 'production' || Boolean(process.env.RENDER);
+let SESSION_SECRET = process.env.SESSION_SECRET || '';
+if (!SESSION_SECRET) {
+  if (IS_PROD) {
+    // No hardcoded fallback: use a random secret for this run. Sessions reset when the server restarts.
+    SESSION_SECRET = crypto.randomBytes(32).toString('hex');
+    console.warn('[config] SESSION_SECRET is not set; using a random one for this run.');
+  } else {
+    SESSION_SECRET = 'dev-only-session-secret';
+  }
 }
 
 // Required for secure cookies on Render/Heroku proxy
@@ -77,7 +86,7 @@ app.use(
     resave: false,
     saveUninitialized: false,
     cookie: {
-      secure: process.env.NODE_ENV === 'production',
+      secure: IS_PROD,
       httpOnly: true,
       maxAge: 24 * 60 * 60 * 1000, // 1 day
     },
@@ -157,6 +166,11 @@ class AuraEngine {
     this.process = spawn(pythonCmd, ['-u', pythonScript], {
       cwd: path.join(__dirname, 'model'),
       stdio: ['pipe', 'pipe', 'pipe']
+    });
+
+    // Without this, a missing Python executable throws an unhandled 'error' event and kills the server.
+    this.process.on('error', (err: Error) => {
+      console.error(`❌ [AURA] Could not start Python ("${pythonCmd}"): ${err.message}`);
     });
 
     this.process.stdout.on('data', (data: Buffer) => {
@@ -276,6 +290,10 @@ app.post('/api/model/retrain', isAuthenticated, (req: Request, res: Response) =>
   const trainScript = path.join(__dirname, 'model', 'train.py');
   
   const trainer = spawn(pythonCmd, [trainScript], { cwd: path.join(__dirname, 'model') });
+  trainer.on('error', (err) => {
+    console.error(`[Train Error] Could not start Python: ${err.message}`);
+    if (!res.headersSent) res.status(500).json({ error: 'Model training is unavailable on this server.' });
+  });
   
   let output = '';
   trainer.stdout.on('data', (data) => { output += data.toString(); });
@@ -681,7 +699,7 @@ app.get('/api/model/stats', (req, res) => {
 
 // --- Vite Integration ---
 
-if (process.env.NODE_ENV !== 'production') {
+if (!IS_PROD) {
   const vite = await createViteServer({
     server: { middlewareMode: true },
     appType: 'spa',

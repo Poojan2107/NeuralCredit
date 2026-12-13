@@ -2,7 +2,7 @@
 
 A loan-approval assistant that pairs a React dashboard with a scikit-learn Random Forest model. An applicant's details go in; a decision comes back with the factors that drove it, and an approved application can be exported as a PDF sanction letter.
 
-Built for TechXtreme 2025.
+Built for TechXtreme 2025. Live at [neuralcredit.onrender.com](https://neuralcredit.onrender.com).
 
 ## What it does
 
@@ -40,8 +40,8 @@ Retrain the model with `npm run retrain`.
 
 The app has two parts: the React frontend and an Express API that runs the Python model. The API needs a long-running server, so it goes on Render and the frontend on Vercel.
 
-1. **API on Render.** New → Blueprint → select this repo. Render reads `render.yaml`, installs the Node and Python dependencies, generates `SESSION_SECRET` and starts the server. Check `https://<your-service>.onrender.com/api/health`.
-2. **Frontend on Vercel.** Import the repo. `vercel.json` builds the Vite app and forwards `/api/*` to Render, so cookies and sessions stay on one domain. If Render gave the service a different URL than `neuralcredit-api.onrender.com`, update the rewrite in `vercel.json`.
+1. **API on Render.** New → Blueprint → select this repo. Render reads `render.yaml`. `npm run build` also installs the Python model packages when it runs on Render, so the default build command works. Set `SESSION_SECRET` in the service's environment so logins survive restarts. Check `https://<your-service>.onrender.com/api/health`.
+2. **Frontend on Vercel.** Import the repo. `vercel.json` builds the Vite app and forwards `/api/*` to Render, so cookies and sessions stay on one domain. If Render gave the service a different URL than `neuralcredit.onrender.com`, update the rewrite in `vercel.json`.
 
 Notes: the free Render plan sleeps when idle, so the first request after a pause is slow. The SQLite database lives on the server's disk and is re-seeded with demo data after each deploy.
 
