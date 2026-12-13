@@ -147,6 +147,7 @@ class AuraEngine {
   private queue: Array<{ query: string; resolve: Function; reject: Function }> = [];
   private isProcessing = false;
   public isReady = false;
+  public lastError = '';
 
   private constructor() {
     this.start();
@@ -171,6 +172,7 @@ class AuraEngine {
     // Without this, a missing Python executable throws an unhandled 'error' event and kills the server.
     this.process.on('error', (err: Error) => {
       console.error(`❌ [AURA] Could not start Python ("${pythonCmd}"): ${err.message}`);
+      this.lastError = `Could not start Python: ${err.message}`;
     });
 
     this.process.stdout.on('data', (data: Buffer) => {
@@ -196,6 +198,9 @@ class AuraEngine {
         console.error('❌ [AURA] Engine Failure during load.');
       } else {
         console.warn(`[AURA Python]: ${msg}`);
+        // Keep the last line of a Python traceback (e.g. "ModuleNotFoundError: ...") for /api/health.
+        const lastLine = msg.trim().split('\n').pop() || '';
+        if (/Error|Exception/.test(lastLine)) this.lastError = lastLine.slice(0, 200);
       }
     });
 
@@ -215,9 +220,20 @@ class AuraEngine {
   }
 
   public async query(data: any): Promise<any> {
+    // Fail fast instead of queueing forever while the model is still loading or has crashed.
+    if (!this.isReady) return { error: 'ENGINE_NOT_READY' };
     return new Promise((resolve, reject) => {
-      this.queue.push({ query: JSON.stringify(data), resolve, reject });
+      const entry = { query: JSON.stringify(data), resolve, reject };
+      this.queue.push(entry);
       if (!this.isProcessing) this.processNext();
+      setTimeout(() => {
+        const i = this.queue.indexOf(entry);
+        if (i !== -1) {
+          this.queue.splice(i, 1);
+          if (i === 0) this.isProcessing = false;
+          resolve({ error: 'ENGINE_TIMEOUT' });
+        }
+      }, 20000);
     });
   }
 
@@ -469,7 +485,12 @@ app.get('/api/me', (req, res) => {
 
 // --- System Health API ---
 app.get('/api/health', (req, res) => {
-  res.status(200).json({ status: 'ok', timestamp: new Date().toISOString() });
+  res.status(200).json({
+    status: 'ok',
+    engine: aura.isReady ? 'ready' : 'starting',
+    ...(aura.lastError && !aura.isReady ? { engineError: aura.lastError } : {}),
+    timestamp: new Date().toISOString(),
+  });
 });
 
 // --- Prediction Route (Optimized via Persistent Aura Engine) ---
@@ -489,6 +510,10 @@ app.post('/api/predict', isAuthenticated, async (req: Request, res: Response) =>
 
   try {
     const result = await aura.query(req.body);
+
+    if (result.error === 'ENGINE_NOT_READY' || result.error === 'ENGINE_TIMEOUT') {
+      return res.status(503).json({ error: 'The model is starting up. Please try again in a minute.' });
+    }
 
     if (result.error) {
       console.error('AI Engine logic error:', result.error);
