@@ -8,7 +8,9 @@ if (!process.env.RENDER && process.env.INSTALL_PYTHON_DEPS !== '1') {
 }
 
 const python = process.env.PYTHON || 'python3';
-const base = ['-m', 'pip', 'install', '--user', '--no-cache-dir', '-r', 'backend/model/requirements.txt'];
+// Install into the project folder: Render keeps only the project directory between build and run,
+// so packages in the user's home folder would be missing at runtime.
+const base = ['-m', 'pip', 'install', '--target', 'backend/model/.pydeps', '--upgrade', '--no-cache-dir', '-r', 'backend/model/requirements.txt'];
 
 const run = (extra = []) =>
   execFileSync(python, [...base, ...extra], { stdio: 'inherit' });

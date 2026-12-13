@@ -141,6 +141,14 @@ function checkRateLimit(key: string, maxAttempts: number = 10, windowMs: number 
 // --- Persistent AI Engine (Aura) Controller ---
 // This class keeps the Python process ALIVE so the model stays in RAM.
 // Evaluation goes from 10 seconds -> 50 milliseconds.
+// Python packages installed at build time on Render live in backend/model/.pydeps (see scripts/install-python-deps.mjs).
+function pythonEnv() {
+  const deps = path.join(__dirname, 'model', '.pydeps');
+  const extra = fs.existsSync(deps) ? deps : '';
+  const current = process.env.PYTHONPATH || '';
+  return { ...process.env, PYTHONPATH: [extra, current].filter(Boolean).join(path.delimiter) };
+}
+
 class AuraEngine {
   private static instance: AuraEngine;
   private process: any = null;
@@ -166,6 +174,7 @@ class AuraEngine {
     // Use -u for unbuffered output to get instant stdout
     this.process = spawn(pythonCmd, ['-u', pythonScript], {
       cwd: path.join(__dirname, 'model'),
+      env: pythonEnv(),
       stdio: ['pipe', 'pipe', 'pipe']
     });
 
@@ -305,7 +314,7 @@ app.post('/api/model/retrain', isAuthenticated, (req: Request, res: Response) =>
   const pythonCmd = process.env.PYTHON || (process.platform === 'win32' ? 'py' : 'python3');
   const trainScript = path.join(__dirname, 'model', 'train.py');
   
-  const trainer = spawn(pythonCmd, [trainScript], { cwd: path.join(__dirname, 'model') });
+  const trainer = spawn(pythonCmd, [trainScript], { cwd: path.join(__dirname, 'model'), env: pythonEnv() });
   trainer.on('error', (err) => {
     console.error(`[Train Error] Could not start Python: ${err.message}`);
     if (!res.headersSent) res.status(500).json({ error: 'Model training is unavailable on this server.' });
@@ -604,7 +613,8 @@ app.post('/api/seed', (req, res) => {
     return res.status(401).json({ error: 'Unauthorized. Please log in.' });
   }
 
-  exec('npm run seed-ai', (error: any) => {
+  const seedPython = process.env.PYTHON || (process.platform === 'win32' ? 'py' : 'python3');
+  exec(`${seedPython} backend/model/seed_ai.py`, { env: pythonEnv() }, (error: any) => {
     if (error) {
       console.error('Seeding failed:', error);
       return res.status(500).json({ error: 'Failed to inject traffic' });
