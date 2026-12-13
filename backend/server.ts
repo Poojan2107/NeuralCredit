@@ -14,7 +14,10 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const app = express();
 const PORT = process.env.PORT || 3001;
-const SESSION_SECRET = process.env.SESSION_SECRET || 'aura-neural-credit-v2-hyper-secret';
+const SESSION_SECRET = process.env.SESSION_SECRET || 'dev-only-session-secret';
+if (process.env.NODE_ENV === 'production' && !process.env.SESSION_SECRET) {
+  throw new Error('SESSION_SECRET must be set in production.');
+}
 
 // Required for secure cookies on Render/Heroku proxy
 app.set('trust proxy', 1);

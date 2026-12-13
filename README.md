@@ -36,6 +36,15 @@ npm run dev                   # starts the API and serves the app
 
 Retrain the model with `npm run retrain`.
 
+## Deploy
+
+The app has two parts: the React frontend and an Express API that runs the Python model. The API needs a long-running server, so it goes on Render and the frontend on Vercel.
+
+1. **API on Render.** New → Blueprint → select this repo. Render reads `render.yaml`, installs the Node and Python dependencies, generates `SESSION_SECRET` and starts the server. Check `https://<your-service>.onrender.com/api/health`.
+2. **Frontend on Vercel.** Import the repo. `vercel.json` builds the Vite app and forwards `/api/*` to Render, so cookies and sessions stay on one domain. If Render gave the service a different URL than `neuralcredit-api.onrender.com`, update the rewrite in `vercel.json`.
+
+Notes: the free Render plan sleeps when idle, so the first request after a pause is slow. The SQLite database lives on the server's disk and is re-seeded with demo data after each deploy.
+
 ## Project layout
 
 ```

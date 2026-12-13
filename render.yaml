@@ -1,0 +1,17 @@
+# API + model server for NeuralCredit on Render (free plan).
+# Render: New > Blueprint > pick this repo. It reads this file.
+services:
+  - type: web
+    name: neuralcredit-api
+    runtime: node
+    plan: free
+    buildCommand: npm install --include=dev && npm run build && pip install -r backend/model/requirements.txt
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PYTHON
+        value: python3
+      - key: SESSION_SECRET
+        generateValue: true
